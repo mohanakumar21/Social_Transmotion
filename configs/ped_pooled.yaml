@@ -1,0 +1,38 @@
+SEED: 0
+TRAIN:
+    batch_size: 128
+    epochs: 50
+    num_workers: 0
+    input_track_size: 25
+    output_track_size: 63
+    lr: 0.0001
+    lr_decay: 1
+    lr_drop: true
+    aux_weight: 0.2
+    val_frequency: 5
+    optimizer: "adam"
+    max_grad_norm: 1.0
+DATA:
+    train_datasets:
+        - pedestrians
+    data_dir: data/pedestrians_cache
+    pose_mode: absolute  # or relative_to_last (the JTA convention)
+    train_folds: [2]     # for tuning; use [1, 2] for the final model
+    val_fold: 1
+MODEL:
+    seq_len: 113  # 88 trajectory tokens (25 observed + 63 predicted) + 25 pooled pose tokens
+    token_num: 14  # 1 trajectory slot + 13 pose joints
+    num_joints: 13
+    pose_start: 1
+    num_layers_local: 6
+    num_layers_global: 3
+    num_heads: 4
+    dim_hidden: 128
+    dim_feedforward: 1024
+    type: "transmotion_pooled"
+    eval_single: false
+    checkpoint: ""
+    output_scale: 1
+    mask_ratio_traj: 0.1
+    mask_ratio: 0.1
+    mask_ratio_modality: 0.3
