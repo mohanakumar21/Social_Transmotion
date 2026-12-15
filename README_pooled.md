@@ -1,0 +1,198 @@
+\# Pooled-joint-token Social-Transmotion
+
+
+
+This branch builds on the official Social-Transmotion code
+
+(Saadatnejad, Gao, Messaoud, Alahi, ICLR 2024):
+
+https://github.com/vita-epfl/social-transmotion
+
+
+
+It is not affiliated with the original authors. Please cite their paper when using this work.
+
+
+
+\## What this work changes
+
+
+
+The original model turns each body joint of each frame into its own token, so the 3D pose alone is
+
+9 frames x 22 joints = 198 tokens per person. Here an MLP over the 22 joints x 3 coordinates of one
+
+frame gives \*\*one token per frame\*\*.
+
+
+
+| Per person, local transformer | Original (all cues) | This work (trajectory + 3D pose) |
+
+|---|---|---|
+
+| Tokens | 435 | 30 (21 trajectory + 9 pooled pose) |
+
+| Local / global layers | 6 / 3 | 6 / 3 (unchanged) |
+
+| Hidden size, heads | 128, 4 | 128, 4 (unchanged) |
+
+
+
+Boxes and 2D pose are not used in this version. Per-joint attention maps are not available.
+
+
+
+\## Results
+
+
+
+\### JTA (test set, ADE / FDE, 9 observed -> 12 predicted frames)
+
+
+
+| Input | Paper | Released checkpoint, evaluated by us | This work (seed 0, 50 epochs) |
+
+|---|---|---|---|
+
+| Trajectory | 0.99 / 1.98 | 0.9862 / 1.9891 | 0.9692 / 1.9390 |
+
+| Trajectory + 3D pose | 0.89 / 1.81 | 0.8874 / 1.8101 | 0.8723 / 1.7927 |
+
+
+
+Single training run. Two identical 1-epoch runs differed by about 0.015 ADE, so read the result as
+
+"comparable accuracy", not as an improvement. The released checkpoint was trained by the authors on all
+
+cues; our model is trained only on trajectory + 3D pose, with the paper's masking ratios.
+
+
+
+\### Cost (dummy batch of 4 scenes x 11 agents, RTX 4060)
+
+
+
+| | Original | This work | Change |
+
+|---|---|---|---|
+
+| Forward compute | 103.0 GFLOPs | 7.5 GFLOPs | 13.7x less |
+
+| Inference | 41.2 ms | 9.2 ms | 4.5x faster |
+
+| Training step | 155.0 ms | 34.6 ms | 4.5x faster |
+
+| Peak GPU memory | 1,800 MB | 217 MB | 8.3x lower |
+
+| Parameters | 3,217,858 | 3,085,890 | 4% fewer |
+
+
+
+The savings are in compute and memory, not in parameter count.
+
+
+
+\### Pedestrians and Cyclists in Road Traffic (pedestrians part), ASWAEE in m/s, lower is better
+
+
+
+25 observed -> 63 predicted frames. Model trained on fold 2, validated on fold 1, tested on the test split.
+
+
+
+| Model | Trajectory + 3D pose | Trajectory only |
+
+|---|---|---|
+
+| This work, best-validation checkpoint (epoch 9) | 0.3511 | 0.3907 |
+
+| This work, final checkpoint (epoch 49) | 0.3790 | 0.3866 |
+
+| Paper (as reported) | 0.40 | 0.44 |
+
+
+
+The model overfits after about epoch 10 (see `results/ped\_pooled\_v1\_metrics.csv`). The paper's code for this
+
+dataset is not public, so the ASWAEE here is our own implementation for point forecasts and the comparison
+
+with the paper's numbers is only approximate. Single seed. The cyclists part of the dataset is not trained yet.
+
+
+
+\### JRDB
+
+
+
+We evaluated the authors' released JRDB checkpoint: 0.3972 / 0.7735 (trajectory) and 0.3712 / 0.7279
+
+(trajectory + 2D box), matching the paper (0.40 / 0.77 and 0.37 / 0.73). JRDB has no body pose, so the
+
+pooled-pose change does not apply there.
+
+
+
+\## Files added in this branch
+
+
+
+| File | Purpose |
+
+|---|---|
+
+| `model\_pooled.py` | pooled model, sizes read from the config (JTA and pedestrians) |
+
+| `model\_jta\_pooled.py`, `train\_jta\_pooled.py`, `evaluate\_jta\_pooled.py` | first JTA-only version, training with per-epoch checkpoints and `--resume` |
+
+| `dataset\_jta\_compact.py`, `build\_compact\_cache.py` | compact JTA data store (6 GB instead of 39 GB) |
+
+| `dataset\_ped.py`, `train\_ped.py`, `evaluate\_ped.py` | pedestrians data loader, ASWAEE metric, training and evaluation |
+
+| `build\_ped\_cache.py` | copies the needed arrays out of the zarr files |
+
+| `benchmark\_models.py` | compute, speed and memory comparison |
+
+| `smoke\_test\_\*.py`, `check\_\*.py`, `inspect\_\*.py` | shape, metric and data checks |
+
+
+
+\## How to run (Python 3.11, CUDA PyTorch)
+
+
+
+```
+
+python train\_jta\_pooled.py --cfg configs/jta\_pooled\_3dpose.yaml --exp\_name pooled\_full
+
+python evaluate\_jta\_pooled.py --ckpt experiments/pooled\_full/checkpoints/checkpoint.pth.tar --metric ade\_fde --modality traj+3dpose
+
+
+
+python train\_ped.py --cfg configs/ped\_pooled.yaml --exp\_name ped\_run
+
+python evaluate\_ped.py --ckpt experiments/ped\_run/checkpoints/best\_val\_checkpoint.pth.tar --split test --modality traj+3dpose
+
+```
+
+
+
+The data are not in this repository. JTA and JRDB come from the original repo's release page; the pedestrians
+
+data comes from Zenodo (Kress et al.). Check each dataset's license before using or redistributing it.
+
+
+
+\## Known limitations
+
+
+
+\- One seed per result; no confidence intervals yet.
+
+\- The JTA baseline is the authors' checkpoint, not a model retrained under identical conditions.
+
+\- Boxes and 2D pose are not supported by the pooled model.
+
+\- `utils/trajnetplusplustools/reader.py` has a one-line change (`sorted(...)`) for Python 3.11.
+
+
+
