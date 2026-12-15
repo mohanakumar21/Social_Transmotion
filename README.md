@@ -1,3 +1,5 @@
+> **This repository extends Social-Transmotion with a pooled-joint-token variant (13.7x less compute at comparable accuracy on JTA). See [README_pooled.md](README_pooled.md) for the changes and results. The text below is the original authors' README.**
+
 <div align="center">
 <h1> Social-Transmotion:<br>  Promptable Human Trajectory Prediction </h1>
 <h3>Saeed Saadatnejad*, Yang Gao*, Kaouther Messaoud, Alexandre Alahi
