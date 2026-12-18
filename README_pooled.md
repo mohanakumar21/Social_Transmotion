@@ -196,3 +196,27 @@ data comes from Zenodo (Kress et al.). Check each dataset's license before using
 
 
 
+
+## Robustness checks (evaluation only, JTA test set)
+
+Run with `eval_robustness.py` on the final JTA checkpoint; full output in `results/robustness_jta_pooled.txt`.
+The paper does not specify its masking and noise definitions exactly, so these are our own definitions
+(each trajectory frame / pose joint is kept with the stated probability, otherwise zeroed; noise in meters;
+"last observed pose" replaced by the last 3 pose frames). Paper numbers are for its generic model and are a
+reference only, not a like-for-like comparison.
+
+| Test | Paper (ADE / FDE) | This work (ADE / FDE) |
+|---|---|---|
+| 90% T + 90% pose | 0.89 / 1.81 | 0.8819 / 1.7944 |
+| 50% T + 50% pose | 1.01 / 2.00 | 1.3391 / 2.5222 |
+| only the primary agent's pose | 0.92 / 1.91 | 0.8899 / 1.8450 |
+| only head pose | 0.98 / 1.98 | 0.9848 / 1.9688 |
+| random arm + leg occlusion (50%) | 0.90 / 1.83 | 0.9086 / 1.8363 |
+| whole frames missing (50%) | 0.93 / 1.89 | 0.9051 / 1.8319 |
+| whole frames missing (90%) | 0.98 / 1.96 | 0.9512 / 1.9040 |
+
+- Missing whole frames costs about the same as in the paper; missing individual joints costs more here
+  (hypothesis, untested: pooling mixes all joints into one token).
+- Removing one joint changes ADE by at most 0.013. Removing joint groups: elbows (+0.019), ankles (+0.017),
+  hips (+0.016) matter most; the spine and the head add nothing.
+- Single checkpoint, single seed.

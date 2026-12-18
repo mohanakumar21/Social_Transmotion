@@ -1,0 +1,70 @@
+Robustness checks on the JTA test set (evaluation only, no retraining)
+Checkpoint: experiments/pooled_full/checkpoints/checkpoint.pth.tar (pooled-joint-token model, JTA, 50 epochs, seed 0)
+Script: eval_robustness.py (3 repeats with fixed seeds for the random perturbations)
+
+UNPERTURBED trajectory + 3D pose: ADE 0.8723 / FDE 1.7927  (earlier evaluation: 0.8723 / 1.7927)
+
+== Table 3 style: imperfect input (percent = chance that a trajectory frame / a pose joint is kept)
+100% T + 100% pose                           0.8723 / 1.7927   ( +0.0% /  +0.0%)   ade sd over repeats 0.0000
+90% T + 90% pose                             0.8819 / 1.7944   ( +1.1% /  +0.1%)   ade sd over repeats 0.0023
+50% T + 50% pose                             1.3391 / 2.5222   (+53.5% / +40.7%)   ade sd over repeats 0.0053
+50% T + 10% pose                             1.4539 / 2.6952   (+66.7% / +50.3%)   ade sd over repeats 0.0038
+pose noise std 0.025 m                       0.9231 / 1.8627   ( +5.8% /  +3.9%)   ade sd over repeats 0.0012
+pose noise std 0.05 m                        1.1575 / 2.2112   (+32.7% / +23.3%)   ade sd over repeats 0.0089
+pose noise std 0.1 m                         1.6249 / 2.9847   (+86.3% / +66.5%)   ade sd over repeats 0.0127
+pose noise std 0.25 m                        2.0511 / 3.6946   (+135.1% / +106.1%)   ade sd over repeats 0.0145
+
+== Table 4 style: pose variations
+full pose, all agents                        0.8723 / 1.7927   ( +0.0% /  +0.0%)   ade sd over repeats 0.0000
+only the primary agent's pose                0.8899 / 1.8450   ( +2.0% /  +2.9%)   ade sd over repeats 0.0000
+only the last 3 pose frames                  0.9196 / 1.8778   ( +5.4% /  +4.7%)   ade sd over repeats 0.0000
+only head pose (joints 0, 1)                 0.9848 / 1.9688   (+12.9% /  +9.8%)   ade sd over repeats 0.0000
+no pose (trajectory only)                    0.9692 / 1.9390   (+11.1% /  +8.2%)   ade sd over repeats 0.0000
+
+== Table 9 style: occlusion
+clean pose                                   0.8723 / 1.7927   ( +0.0% /  +0.0%)   ade sd over repeats 0.0000
+random arm + leg occlusion (50%)             0.9086 / 1.8363   ( +4.2% /  +2.4%)   ade sd over repeats 0.0026
+one leg occluded (joints 16-18)              0.9070 / 1.8335   ( +4.0% /  +2.3%)   ade sd over repeats 0.0000
+complete frames missing 50%                  0.9051 / 1.8319   ( +3.8% /  +2.2%)   ade sd over repeats 0.0006
+complete frames missing 90%                  0.9512 / 1.9040   ( +9.0% /  +6.2%)   ade sd over repeats 0.0008
+complete frames missing 100%                 0.9692 / 1.9390   (+11.1% /  +8.2%)   ade sd over repeats 0.0000
+
+== Joint importance: error increase when ONE joint is removed from every person and frame
+joint  5 elbow_A      ADE 0.8852 (+0.0130)
+joint 21 ankle_B      ADE 0.8796 (+0.0073)
+joint 20 knee_B       ADE 0.8773 (+0.0050)
+joint 18 ankle_A      ADE 0.8769 (+0.0046)
+joint 17 knee_A       ADE 0.8762 (+0.0040)
+joint  9 elbow_B      ADE 0.8757 (+0.0034)
+joint 16 hip_A        ADE 0.8756 (+0.0033)
+joint  6 wrist_A      ADE 0.8750 (+0.0027)
+joint 10 wrist_B      ADE 0.8740 (+0.0017)
+joint 19 hip_B        ADE 0.8737 (+0.0014)
+joint  4 shoulder_A   ADE 0.8727 (+0.0005)
+joint 14 spine_4      ADE 0.8726 (+0.0004)
+joint  8 shoulder_B   ADE 0.8724 (+0.0002)
+joint 13 spine_3      ADE 0.8723 (+0.0000)
+joint 15 spine_5      ADE 0.8723 (+0.0000)
+joint  3 clavicle_A   ADE 0.8722 (+-0.0001)
+joint  2 neck         ADE 0.8719 (+-0.0004)
+joint 12 spine_2      ADE 0.8712 (+-0.0010)
+joint 11 spine_1      ADE 0.8709 (+-0.0014)
+joint  7 clavicle_B   ADE 0.8708 (+-0.0014)
+joint  1 head_center  ADE 0.8707 (+-0.0016)
+joint  0 head_top     ADE 0.8705 (+-0.0018)
+
+== Joint groups removed together
+head (0,1)                 ADE 0.8697 (+-0.0025)
+neck+clavicles (2,3,7)     ADE 0.8738 (+0.0016)
+shoulders (4,8)            ADE 0.8791 (+0.0068)
+elbows (5,9)               ADE 0.8910 (+0.0187)
+wrists (6,10)              ADE 0.8800 (+0.0078)
+spine (11-15)              ADE 0.8718 (+-0.0005)
+hips (16,19)               ADE 0.8886 (+0.0163)
+knees (17,20)              ADE 0.8803 (+0.0080)
+ankles (18,21)             ADE 0.8889 (+0.0166)
+
+Definitions used (our interpretation, the paper does not specify them exactly):
+- percentages: each trajectory frame / each pose joint is kept with that probability, otherwise set to zero
+- noise: Gaussian noise in meters on all observed pose coordinates
+- one leg = joints 16-18, arms = joints 4-10 without clavicles, legs = joints 16-21; sides A/B unverified
