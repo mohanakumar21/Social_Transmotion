@@ -220,3 +220,33 @@ reference only, not a like-for-like comparison.
 - Removing one joint changes ADE by at most 0.013. Removing joint groups: elbows (+0.019), ankles (+0.017),
   hips (+0.016) matter most; the spine and the head add nothing.
 - Single checkpoint, single seed.
+
+## Pedestrians: final model and overfitting experiments
+
+Final model: trained on folds 1 and 2 together (all three rotated copies), 12 epochs, 50% whole-pose masking,
+batch 128, seed 0. The settings were fixed from the validation runs below before the single test evaluation.
+Full output in `results/ped_final_test.txt`. This table supersedes the headline in the pedestrians table above.
+
+| Model (ASWAEE m/s, test split, lower is better) | Trajectory + 3D pose | Trajectory only |
+|---|---|---|
+| Paper, as reported | 0.40 | 0.44 |
+| **This work, final model (both folds, 12 epochs)** | **0.3478** | **0.3876** |
+| This work, first run, best-validation checkpoint (epoch 9, fold 2 only) | 0.3511 | 0.3907 |
+| This work, first run, final epoch 49 | 0.3790 | 0.3866 |
+
+Pose lowers the error by 10.3% (paper: 9.1%). The final model is within 1% of the early-stopped first run,
+which is inside the noise of a single seed. The paper's evaluation code for this dataset is not public, so the
+ASWAEE here is our own implementation for point forecasts and the comparison with the paper is approximate.
+
+Overfitting experiments (20 epochs, train fold 2, validate fold 1, one seed each; details in
+`results/ped_overfitting_runs.txt`):
+
+| Run | best val @ epoch | epoch 19 | mean epochs 15-19 |
+|---|---|---|---|
+| baseline | 0.3082 @ 9 | 0.3291 | 0.3281 |
+| whole-pose masking 0.5 | 0.3083 @ 12 | 0.3196 | 0.3181 |
+| joint masking 0.3 | 0.3124 @ 11 | 0.3247 | 0.3184 |
+| pose noise 0.02 m | 0.3073 @ 7 | 0.3177 | 0.3240 |
+| random rotation per batch | 0.3085 @ 8 | 0.3252 | 0.3257 |
+
+Masking reduces the late-epoch degradation by about 3%; no variant clearly improved the best validation score.

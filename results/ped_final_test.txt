@@ -1,0 +1,6 @@
+Pedestrians, final model, test split (52,824 samples), ASWAEE in m/s
+Command: python train_ped.py --cfg configs/ped_pooled.yaml --exp_name ped_final --train_folds 1,2 --stop_after 12 --set MODEL.mask_ratio_modality=0.5
+(folds 1 and 2 together, 12 epochs, 50% whole-pose masking, batch 128, seed 0, epoch trained: 11)
+
+input: traj+3dpose  ASWAEE: 0.3478  mean error (m) at 0.44, 0.96, 1.48, 2.00, 2.52 s: 0.1793 0.3116 0.4785 0.6688 0.8798
+input: traj         ASWAEE: 0.3876  mean error (m) at 0.44, 0.96, 1.48, 2.00, 2.52 s: 0.1981 0.3488 0.5371 0.7465 0.9788

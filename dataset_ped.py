@@ -1,3 +1,4 @@
+import math
 import os
 
 import numpy as np
@@ -13,14 +14,21 @@ NUM_SLOTS = 1 + NUM_JOINTS  # slot 0 = head trajectory, slots 1..13 = 3D pose jo
 
 class PedLoader:
     """Yields (in_joints, in_masks, out_joints, out_masks, padding_mask) batches, the same tuple the
-    JTA training code uses. split is 'train' (the training_validation arrays) or 'test'."""
+    JTA training code uses. split is 'train' (the training_validation arrays) or 'test'.
+
+    train_aug=True switches on the training-only augmentations from the config (both off by default):
+      DATA.rot_aug        a new random rotation about the vertical axis for every sample in every batch
+      DATA.pose_noise_std Gaussian jitter in meters on the pose joints (not on the head trajectory)
+    """
 
     def __init__(self, config, split, folds=None, augs=None, batch_size=128, shuffle=False,
-                 max_samples=None, seed=0):
+                 max_samples=None, seed=0, train_aug=False):
         data_dir = config["DATA"].get("data_dir", os.path.join("data", "pedestrians_cache"))
         self.device = config["DEVICE"]
         self.pose_mode = config["DATA"].get("pose_mode", "absolute")
         assert self.pose_mode in ("absolute", "relative_to_last"), self.pose_mode
+        self.rot_aug = bool(train_aug and config["DATA"].get("rot_aug", False))
+        self.pose_noise = float(config["DATA"].get("pose_noise_std", 0.0)) if train_aug else 0.0
         self.batch_size = batch_size
         self.shuffle = shuffle
         self.rng = np.random.default_rng(seed)
@@ -60,14 +68,30 @@ class PedLoader:
 
         # the 39 values are 13 x, then 13 y, then 13 z
         pose = torch.stack([pre[:, :, 0:13], pre[:, :, 13:26], pre[:, :, 26:39]], dim=-1)  # [B, 25, 13, 3]
-        head = pose[:, :, 0, :2]                       # joint 0 is the head: the trajectory point
+        fut_xy = torch.stack([fut[:, :FUT], fut[:, FUT:]], dim=-1)                          # [B, 63, 2]
+
+        if self.rot_aug:
+            # one random rotation about the vertical (z) axis per sample, applied to the pose and the future path
+            ang = torch.rand(B, device=dev) * (2.0 * math.pi)
+            c, s = torch.cos(ang), torch.sin(ang)
+            px, py = pose[..., 0], pose[..., 1]
+            pose = torch.stack([c.view(B, 1, 1) * px - s.view(B, 1, 1) * py,
+                                s.view(B, 1, 1) * px + c.view(B, 1, 1) * py,
+                                pose[..., 2]], dim=-1)
+            fx, fy = fut_xy[..., 0], fut_xy[..., 1]
+            fut_xy = torch.stack([c.view(B, 1) * fx - s.view(B, 1) * fy,
+                                  s.view(B, 1) * fx + c.view(B, 1) * fy], dim=-1)
+
+        head = pose[:, :, 0, :2]                       # joint 0 is the head: the trajectory point (kept clean)
+        pose_in = pose
+        if self.pose_noise > 0:
+            pose_in = pose_in + self.pose_noise * torch.randn_like(pose_in)
         if self.pose_mode == "relative_to_last":
-            pose = pose - pose[:, OBS - 1:OBS]         # JTA-style: each joint relative to its last observed position
+            pose_in = pose_in - pose_in[:, OBS - 1:OBS]  # JTA-style: each joint relative to its last observed position
 
         slot0 = torch.nn.functional.pad(head, (0, 1)).unsqueeze(2)    # [B, 25, 1, 3]
-        in_joints = torch.cat([slot0, pose], dim=2)                   # [B, 25, 14, 3]
+        in_joints = torch.cat([slot0, pose_in], dim=2)                # [B, 25, 14, 3]
 
-        fut_xy = torch.stack([fut[:, :FUT], fut[:, FUT:]], dim=-1)    # [B, 63, 2]: 63 x values then 63 y values
         out_joints = torch.zeros(B, FUT, NUM_SLOTS, 3, device=dev)
         out_joints[:, :, 0, :2] = fut_xy
 

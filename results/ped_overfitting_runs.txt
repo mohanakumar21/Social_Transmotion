@@ -1,0 +1,13 @@
+Pedestrian model, overfitting runs, 22 Dec 2026
+Setup: train fold 2, val fold 1, seed 0, 20 epochs, lr 1e-4, batch 128, dropout 0.1, 3.09M params. Architecture unchanged.
+Default masking: traj 0.1, joint 0.1, whole pose 0.3. Each run changes one setting.
+
+Val ASWAEE (m/s): best@epoch | epoch 19 | mean of epochs 15-19 | train loss at epoch 19
+v1 baseline: 0.3082@9 | 0.3291 | 0.3281 | 39.30
+ped_mask50 (mask_ratio_modality=0.5): 0.3083@12 | 0.3196 | 0.3181 | 41.70
+ped_joint30 (mask_ratio=0.3): 0.3124@11 | 0.3247 | 0.3184 | 40.94
+ped_noise02 (pose_noise_std=0.02): 0.3073@7 | 0.3177 | 0.3240 | 39.56
+ped_rot (rot_aug=true): 0.3085@8 | 0.3252 | 0.3257 | 39.50
+
+Late overfitting is reduced, most by the two masking runs (about 3%). Best accuracy is not clearly improved
+(noise02 beats v1 by 0.0009, single seed).

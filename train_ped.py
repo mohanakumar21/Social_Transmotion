@@ -53,15 +53,28 @@ def save_checkpoint(path, model, optimizer, epoch, cfg, best_val):
     os.replace(tmp, path)  # a power cut mid-save cannot corrupt the previous checkpoint
 
 
+def apply_overrides(cfg, items):
+    """--set SECTION.key=value ..., for example --set TRAIN.weight_decay=0.1 DATA.rot_aug=true"""
+    for item in items or []:
+        key, _, value = item.partition("=")
+        section, _, name = key.partition(".")
+        if not name or not value or section not in cfg:
+            raise SystemExit(f"Bad override '{item}'. Use SECTION.key=value, e.g. TRAIN.weight_decay=0.1")
+        cfg[section][name] = yaml.safe_load(value)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--cfg", required=True)
     p.add_argument("--exp_name", required=True)
-    p.add_argument("--epochs", type=int, help="override TRAIN.epochs")
+    p.add_argument("--epochs", type=int, help="override TRAIN.epochs (this also moves the learning-rate drop)")
     p.add_argument("--batch_size", type=int, help="override TRAIN.batch_size")
     p.add_argument("--pose_mode", choices=["absolute", "relative_to_last"], help="override DATA.pose_mode")
     p.add_argument("--train_folds", type=str, help="override DATA.train_folds, e.g. 1,2")
-    p.add_argument("--resume", type=str, default="", help="path to a last_checkpoint.pth.tar (its saved config is used)")
+    p.add_argument("--set", nargs="*", default=[], help="config overrides, e.g. --set TRAIN.weight_decay=0.1 DATA.rot_aug=true")
+    p.add_argument("--stop_after", type=int, default=0,
+                   help="stop after this many epochs; the schedule stays that of TRAIN.epochs")
+    p.add_argument("--resume", type=str, default="", help="path to a last_checkpoint.pth.tar (its saved config is used, --set is ignored)")
     p.add_argument("--dry_run", action="store_true", help="20 training steps and a small validation, then stop")
     args = p.parse_args()
 
@@ -71,6 +84,7 @@ def main():
     else:
         with open(args.cfg) as f:
             cfg = yaml.safe_load(f)
+        apply_overrides(cfg, args.set)
         if args.epochs:
             cfg["TRAIN"]["epochs"] = args.epochs
         if args.batch_size:
@@ -101,17 +115,25 @@ def main():
     bs = cfg["TRAIN"]["batch_size"]
     epochs = cfg["TRAIN"]["epochs"]
     train_loader = PedLoader(cfg, "train", folds=d["train_folds"], batch_size=bs, shuffle=True, seed=seed,
-                             max_samples=bs * 20 if args.dry_run else None)
+                             max_samples=bs * 20 if args.dry_run else None, train_aug=True)
     val_loader = PedLoader(cfg, "train", folds=[d["val_fold"]], augs=[0], batch_size=256,
                            max_samples=2000 if args.dry_run else None)
     held_out = d["val_fold"] not in d["train_folds"]
+    wd = float(cfg["TRAIN"].get("weight_decay", 0.0))
     logger.info(f"training samples {train_loader.n} | validation samples {val_loader.n} | "
                 f"validation fold held out: {held_out} | pose_mode: {d.get('pose_mode', 'absolute')}")
+    logger.info(f"regularization: rot_aug={train_loader.rot_aug} pose_noise_std={train_loader.pose_noise} "
+                f"weight_decay={wd} dropout={cfg['MODEL'].get('dropout', 0.1)} "
+                f"mask_ratio_traj/joint/modality={cfg['MODEL'].get('mask_ratio_traj', 0.1)}/"
+                f"{cfg['MODEL'].get('mask_ratio', 0.1)}/{cfg['MODEL'].get('mask_ratio_modality', 0.3)}")
     if not held_out:
         logger.info("NOTE: the validation fold is part of the training data, so validation numbers are not held out.")
 
     model = create_model(cfg, logger)
-    optimizer = torch.optim.Adam(model.parameters(), lr=cfg["TRAIN"]["lr"])
+    if wd > 0:
+        optimizer = torch.optim.AdamW(model.parameters(), lr=cfg["TRAIN"]["lr"], weight_decay=wd)
+    else:
+        optimizer = torch.optim.Adam(model.parameters(), lr=cfg["TRAIN"]["lr"])
     logger.info(f"Model has {sum(p.numel() for p in model.parameters())} parameters.")
 
     start_epoch, best_val = 0, 1e9
@@ -174,6 +196,9 @@ def main():
         if args.dry_run:
             break
         save_checkpoint(os.path.join(ckpt_dir, "last_checkpoint.pth.tar"), model, optimizer, epoch, cfg, best_val)
+        if args.stop_after and epoch + 1 >= args.stop_after:
+            logger.info(f"Stopping after {epoch + 1} epochs as requested (--stop_after).")
+            break
 
     if not args.dry_run:
         save_checkpoint(os.path.join(ckpt_dir, "checkpoint.pth.tar"), model, optimizer, epoch, cfg, best_val)

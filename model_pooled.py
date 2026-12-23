@@ -167,6 +167,7 @@ def create_model(config, logger):
             nlayers_local=m["num_layers_local"],
             nlayers_global=m["num_layers_global"],
             output_scale=m["output_scale"],
+	    dropout=m.get("dropout", 0.1),
             obs_and_pred=in_F + out_F,
             input_track_size=in_F,
             num_tokens=m["token_num"],
