@@ -1,0 +1,12 @@
+Table 2 analog on pedestrians: generic (trained with masking) vs specific (trained only on the inputs used at test, no masking)
+Test split, 52,824 samples, ASWAEE in m/s. All runs: folds 1 and 2, 12 epochs, batch 128, seed 0 (epoch trained: 11).
+ped_tonly was interrupted once and resumed from its last checkpoint.
+
+generic  (ped_final,  mask traj/joint/pose = 0.1/0.1/0.5): T+3dpose 0.3478 | T 0.3876
+specific (ped_nomask, mask 0/0/0, T+3D pose):             T+3dpose 0.3402 | T+3D pose model with pose removed at test 0.9518
+specific (ped_tonly,  mask 0/0/1.0 = pose always zero):   T 0.3824
+
+mean error (m) at 0.44, 0.96, 1.48, 2.00, 2.52 s:
+ped_nomask  traj+3dpose: 0.1751 0.3030 0.4678 0.6554 0.8658
+ped_nomask  traj:        0.4530 0.9123 1.3777 1.8504 2.3257
+ped_tonly   traj:        0.1963 0.3432 0.5284 0.7355 0.9659

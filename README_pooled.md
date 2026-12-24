@@ -250,3 +250,20 @@ Overfitting experiments (20 epochs, train fold 2, validate fold 1, one seed each
 | random rotation per batch | 0.3085 @ 8 | 0.3252 | 0.3257 |
 
 Masking reduces the late-epoch degradation by about 3%; no variant clearly improved the best validation score.
+
+## Masking vs no masking (pedestrians analog of the paper's Table 2)
+
+Generic = trained with masking (the final model); specific = trained only on the inputs used at test, no masking.
+Test split, ASWAEE m/s (lower is better), one seed each, folds 1+2, 12 epochs. Full output in `results/ped_table2_analog.txt`.
+
+| Test input | Generic (masking 0.1/0.1/0.5) | Specific (no masking) |
+|---|---|---|
+| Trajectory + 3D pose | 0.3478 | 0.3402 |
+| Trajectory only | 0.3876 | 0.3824 |
+| Specific T + 3D pose model with the pose removed | - | 0.9518 |
+
+The specific models are slightly better (by 0.008 and 0.005), within the noise of a single seed, so masking brought
+no accuracy gain here; unlike the paper (JTA), specific models were not worse. Masking buys robustness: the
+no-masking model fails when the pose is missing (0.9518, worse than standing still at 0.9271), while the masked model
+falls back to its trajectory-only score. The interrupted and resumed run (ped_tonly) is not bit-identical to an
+uninterrupted one.
