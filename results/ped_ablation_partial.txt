@@ -1,0 +1,13 @@
+Pooling ablation on pedestrians (partial; per-joint run still to do)
+Test split, 52,824 samples, ASWAEE m/s. All runs: folds 1+2, 12 epochs, pose masking 0.5, batch 128, seed 0, epoch trained: 11.
+
+variant                                     params     min/epoch   T+3D pose   T only
+MLP pooling, 6 local layers (ped_final)     3,085,314  6.7         0.3478      0.3876
+linear pooling (ped_abl_linear)             3,047,298  6.9         0.3470      0.3898
+MLP pooling, 3 layers, ff 512 (ped_abl_light) 1,306,242 3.5        0.3526      0.3926
+no pose, trained without masking (ped_tonly) 3,085,314 -           -           0.3824
+
+Training-fit check (validation fold 1 was part of training, so NOT held out), epoch 11:
+ped_final 0.2874 | ped_abl_linear 0.2862 | ped_abl_light 0.2895
+
+Reading rule fixed before the results: a difference below 0.01 from ped_final counts as a tie (single seed).
